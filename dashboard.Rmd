@@ -1,0 +1,401 @@
+---
+title: "Vital Statistics"
+output: 
+  flexdashboard::flex_dashboard:
+    orientation: columns
+    vertical_layout: fill
+---
+
+```{r setup, include=FALSE}
+# load libraries
+library(flexdashboard)
+library(tidyverse)
+library(readxl)
+library(shiny)
+library(plotly)
+library(leaflet)
+library(ggplot2)
+library(sf)
+library(plotly)
+
+# Import data
+midyear_dis_sex <- read_excel("data/midyear pop by district wise.xlsx")
+midyear_age_sex <- read_excel("data/mid year pop by age groups.xlsx")
+cbr_cdr <- read_excel("data/crude death and birth rate.xlsx")
+births_deaths_mar_dis <- read_excel("data/number of deaths and births district wise.xlsx")
+infant_mortality <- read_excel("data/infant mortality rate.xlsx")
+maternal_mortality <- read_excel("data/maternal mortality rate.xlsx")
+under5_mortality <- read_excel("data/under 5 mortality rate.xlsx")
+mortality_rates <- read_excel("data/mortality rates.xlsx")
+life_exp <- read_excel("data/Life expectancy.xlsx")
+fertility <- read_excel("data/Fertility rate.xlsx")
+mid_year_age <- read_excel("data/mid year pop 2024 by age.xlsx")
+
+```
+
+
+```{r,include=FALSE}
+print(dim(cbr_cdr))
+print(names(cbr_cdr))
+print(head(cbr_cdr))
+```
+
+# Vital Indicators Over Time
+
+## column { data-width = "150"}
+
+### Crude Birth Rate
+
+```{r,fig.width=4, fig.height=3}
+### Crude Birth Rate (Male vs Female) — Sri Lanka 2019–2024
+
+# Filter for Sri Lanka row
+sri <- cbr_cdr %>%
+  filter(`Province/` == "Sri Lanka")
+
+# Create tidy dataframe for Male & Female CBR (2019–2024)
+cbr_df <- tibble(
+  Year = 2019:2024,
+  Male = as.numeric(c(sri[[3]], sri[[8]], sri[[13]], sri[[18]], sri[[23]], sri[[33]])),
+  Female = as.numeric(c(sri[[4]], sri[[9]], sri[[14]], sri[[19]], sri[[24]], sri[[34]]))
+)
+
+# Reshape to long format
+cbr_long <- cbr_df %>%
+  pivot_longer(cols = c(Male, Female), names_to = "Sex", values_to = "Rate")
+
+# Plot with ggplot2
+ggplot(cbr_long, aes(x = Year, y = Rate, color = Sex)) +
+  geom_line(size = 1) +
+  geom_point(size = 2) +
+  theme_minimal() +
+  labs(title = "Crude Birth Rate in Sri Lanka (2019–2024)",
+       y = "Births per 1,000 population",
+       x = "Year") +
+  scale_x_continuous(breaks = 2019:2024)
+
+```
+
+
+### Crude Death Rate
+
+```{r,fig.width=4, fig.height=3}
+# Create tidy dataframe for Male & Female CDR
+cdr_df <- tibble(
+  Year = 2019:2024,
+  Male = as.numeric(c(sri[[5]], sri[[10]], sri[[15]], sri[[20]], sri[[25]], sri[[35]])),
+  Female = as.numeric(c(sri[[6]], sri[[11]], sri[[16]], sri[[21]], sri[[26]], sri[[36]]))
+)
+
+# Reshape
+cdr_long <- cdr_df %>%
+  pivot_longer(cols = c(Male, Female), names_to = "Sex", values_to = "Rate")
+
+ggplot(cdr_long, aes(x = Year, y = Rate, color = Sex)) +
+  geom_line(size = 1) +
+  geom_point(size = 2) +
+  theme_minimal() +
+  labs(title = "Crude Death Rate in SriLanka (2019–2024)",
+       y = "Deaths per 1,000 population", x = "Year") +
+  scale_x_continuous(breaks = 2019:2024)
+
+```
+
+
+## column { data-width = "150"}
+
+### Number of births, deaths and marriages
+
+```{r,fig.width=5, fig.height=3}
+
+# 1. Filter Sri Lanka row (and clean spaces/asterisks if needed)
+sri <- births_deaths_mar_dis %>%
+  filter(str_trim(Districts) == "Sri lanka") %>%
+  slice(1)  # just in case there are duplicates
+
+# 2. Build tidy dataset
+bdm_df <- tibble(
+  Year = 2019:2024,
+  Births = as.numeric(c(sri[[2]], sri[[5]], sri[[8]], sri[[11]], sri[[14]], sri[[17]])),
+  Deaths = as.numeric(c(sri[[3]], sri[[6]], sri[[9]], sri[[12]], sri[[15]], sri[[18]])),
+  Marriages = as.numeric(c(sri[[4]], sri[[7]], sri[[10]], sri[[13]], sri[[16]], sri[[19]]))
+)
+
+# Reshape to long format
+bdm_long <- bdm_df %>%
+  pivot_longer(cols = c(Births, Deaths, Marriages), names_to = "Event", values_to = "Count")
+
+# Plot with ggplot2
+ggplot(bdm_long, aes(x = Year, y = Count, color = Event)) +
+  geom_line(size = 1) +
+  geom_point(size = 2) +
+  theme_minimal() +
+  labs(title = "Births, Deaths, and Marriages (2019–2024)",
+       y = "Number of events",
+       x = "Year") +
+  scale_x_continuous(breaks = 2019:2024)
+
+
+```
+
+### Mortality Rates 
+
+```{r,fig.width=5, fig.height=3}
+
+# Create dataframe manually (replace with your read_excel if you have the file)
+mortality_df <- tibble(
+  Year = c(2012, 2013, 2014, 2015, 2019, 2020),
+  Infant_Mortality = c(8.3, 8.3, 7.6, 7.5, 7.4, 6.4),
+  Maternal_Mortality = c(25.6, 26.8, 25.7, 23.2, 22.6, 24.9),
+  Under5_Mortality = c(9.8, 9.8, 9.1, 9.0, 8.7, 7.4)
+)
+
+# Reshape to long format
+mortality_long <- mortality_df %>%
+  pivot_longer(cols = -Year, names_to = "Indicator", values_to = "Rate")
+
+# Plot
+ggplot(mortality_long, aes(x = Year, y = Rate, color = Indicator)) +
+  geom_line(size = 1) +
+  geom_point(size = 2) +
+  theme_minimal() +
+  labs(
+    title = "Mortality Rates in Sri Lanka (2012–2020)",
+    x = "Year",
+    y = "Rate per 1,000 "
+  ) +
+  scale_x_continuous(breaks = c(2012, 2013, 2014, 2015, 2019, 2020))
+
+
+```
+
+
+
+## column { data-width = "150"}
+
+### Life Expectancy
+
+```{r}
+# Convert from wide to long format
+life_exp_long <- life_exp %>%
+  pivot_longer(cols = c(Male, Female),
+               names_to = "Gender", values_to = "Age")
+
+
+ggplot(life_exp_long, aes(x = year, y = Age, fill = Gender)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) + 
+  labs(title = "Life expectancy at birth, 1920/22 to 1991",
+       x = "year", y = "Age in years") +
+  theme_minimal(base_size = 14) +  # slightly bigger text
+  theme(
+    axis.text.x = element_text(angle = 45, hjust = 1, size = 12),  # rotate labels
+    axis.text.y = element_text(size = 12),
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5)  # bold centered title
+  ) +
+  scale_fill_manual(values = c("Male" = "pink", "Female" = "blue"))
+```
+
+### Fertility
+
+```{r}
+# Convert data to long format for ggplot
+# Convert data to long format for ggplot
+fertility_long <- fertility %>%
+  pivot_longer(cols = -`Age (In years)`,
+               names_to = "Survey_Year",
+               values_to = "Births_per_1000")
+
+# Plot
+ggplot(fertility_long, aes(x = `Age (In years)`, y = Births_per_1000, 
+                           group = Survey_Year, color = Survey_Year, shape = Survey_Year)) +
+  geom_line(size = 1) +
+  geom_point(size = 3) +
+  labs(title = "Age specific fertility rates, 1975-2000",
+       x = "Age groups",
+       y = "Births per 1000 women") +
+  theme_minimal() +
+  theme(panel.grid.minor = element_blank(),
+        plot.title = element_text(hjust = 0.5))
+
+```
+
+
+# Regional Comparison of Indicators
+
+## column { data-width = "150"}
+
+### Crude Birth Rate by District
+
+```{r,include=FALSE}
+devtools::install_github("thiyangt/ceylon")
+library(ceylon)
+library(sp)
+library(viridis)
+data(sf_sl_0)
+ggplot(data=district) +
+  geom_sf()
+
+# data set 
+district_data <- read_excel("data/region data.xlsx")
+
+# Make sure district names match exactly
+district_data <- district_data %>%
+  mutate(District = trimws(District))
+
+# Join your data to the district map
+map_data <- district %>%
+  left_join(district_data, by = c("DISTRICT" = "District"))
+
+```
+
+```{r,fig.width=5, fig.height=8}
+# Plot Crude Birth Rate map
+ggplot(map_data) +
+  geom_sf(aes(fill =`CBR -2024` ), color = "black", size = 0.2) +
+  scale_fill_gradient(
+    low = "lightblue",   # light end
+    high = "darkblue"    # dark end
+  ) +
+  labs(title = "Crude Birth Rate by District - Sri Lanka (2024)",
+       fill = "CBR (per 1,000)") +
+  theme_minimal()
+  
+
+```
+
+
+## column { data-width = "150"}
+
+### Crude Death Rate by district 
+
+```{r,fig.width=5, fig.height=8}
+ggplot(map_data) +
+ geom_sf(aes(fill =`CDR-2024` ), color = "black", size = 0.2) +
+  scale_fill_gradient(
+    low = "lightgreen",   # light end
+    high = "darkgreen"    # dark end
+  ) +
+  labs(title = "Crude Death Rate by District - Sri Lanka (2024)",
+       fill = "CDR (per 1,000)") +
+  theme_minimal()
+  
+
+```
+
+
+## column { data-width = "150"}
+
+### Infant Mortality Rate by District - 2020
+
+```{r,fig.width=5, fig.height=8}
+ggplot(map_data) +
+  geom_sf(aes(fill = `infant-2020`), color = "black", size = 0.2) +
+  scale_fill_gradient(
+    low = "grey",   # light end
+    high = "black"    # dark end
+  ) +
+  labs(
+    title = "Infant Mortality Rate by District - Sri Lanka (2020)",
+    fill = "Infant Mortality\n(per 1,000)"
+  ) +
+  theme_minimal()
+  
+```
+
+
+# Mid Year Population 
+
+## column { data-width = "250"}
+
+### Mid year Population Over Time 
+
+```{r,fig.width=7, fig.height=4}
+### Mid year popuation (Male vs Female) — Sri Lanka 2014–2024
+
+# Filter for Sri Lanka row
+midyear <- midyear_dis_sex  %>%
+  filter(District == "Sri Lanka")
+
+# Create tidy dataframe for Male & Female mid year pop (2019–2024)
+mid_year_df <- tibble(
+  Year = 2014:2024,
+  Male = as.numeric(c(midyear[[3]], midyear[[6]], midyear[[9]],   midyear[[12]], midyear[[15]], 
+                      midyear[[18]], midyear[[21]], midyear[[24]], midyear[[27]], midyear[[30]], 
+                      midyear[[33]])),
+  Female = as.numeric(c(midyear[[4]], midyear[[7]], midyear[[10]], midyear[[13]], midyear[[16]], 
+                        midyear[[19]], midyear[[22]], midyear[[25]], midyear[[28]], midyear[[31]], 
+                        midyear[[34]]))
+)
+
+# Reshape to long format
+mid_year_long <- mid_year_df %>%
+  pivot_longer(cols = c(Male, Female), names_to = "Sex", values_to = "Population")
+
+# Plot
+mid <- ggplot(mid_year_long, aes(x = Year, y = Population, color = Sex)) +
+  geom_line(size = 1) +
+  geom_point(size = 2) +
+  theme_minimal() +
+  labs(title = "Mid-Year Population in Sri Lanka",
+       y = "Population in thousands",
+       x = "Year") +
+  scale_x_continuous(breaks = 2014:2024)
+
+ggplotly(mid)
+
+```
+
+### Mid year population 2024 by age group 
+
+```{r,fig.width=7, fig.height=4}
+mid_year_age_long <- mid_year_age %>%
+  pivot_longer(cols = c(male, female), names_to = "Sex", values_to = "Population")
+
+# Bar plot
+ggplot(mid_year_age_long, aes(x = `Age Group`, y = Population, fill = Sex)) +
+  geom_bar(stat = "identity", position = position_dodge(width = 0.8),width=0.7) +
+  theme_minimal() +
+  labs(title = "Mid-Year Population by Age Group (2024)",
+       x = "Age Group",
+       y = "Population in thousands",
+       fill = "Sex") +
+  theme_minimal(base_size = 12) +  # slightly bigger text
+  theme(
+    axis.text.x = element_text(angle = 90, hjust = 1, size = 12),  # rotate labels
+    axis.text.y = element_text(size = 12),
+    plot.title = element_text(face = "bold", size = 16, hjust = 0.5)  # bold centered title
+  ) +
+  scale_fill_manual(values = c("male" = "blue", "female" = "grey"))
+
+```
+
+## column { data-width = "250"}
+
+### Mid Year population map - 2024 
+
+```{r,fig.width=5, fig.height=8 }
+# Plot mid year population map
+p_midyear <- ggplot(map_data) +
+  geom_sf(aes(fill = `mid year pop - 2024`,
+              text = paste0("District: ", DISTRICT, 
+                            "<br>Population: ", `mid year pop - 2024`)),
+          color = "black", size = 0.2) +
+  scale_fill_gradient(
+    low = "lightblue",
+    high = "darkblue"
+  ) +
+  labs(
+    title = "Mid year population by District",
+    fill = "Population in thousands"
+  ) +
+  theme_minimal() +
+  coord_sf(expand = FALSE)
+
+# Convert to interactive
+ggplotly(p_midyear, tooltip = "text", width = 600, height = 600)
+
+```
+
+
+
+
